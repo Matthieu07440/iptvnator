@@ -204,7 +204,12 @@
         style.textContent =
             '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#7cc4ff)!important;outline-offset:2px!important;' +
             'scroll-margin:32px;box-shadow:0 0 0 3px rgba(0,0,0,.55)!important;border-radius:6px}' +
-            'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}' +
+            // On Android nothing may be drawn over the picture: an outline, shadow or
+            // rounded corner on the <video> keeps it off the hardware video plane,
+            // and the Fire TV Stick then shows a black picture (sound only).
+            (isAndroid
+                ? 'video.' + FOCUS_CLASS + '{outline:none!important;box-shadow:none!important;border-radius:0!important}'
+                : 'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}') +
             // In fullscreen the picture fills the screen, so a ring on it (or on the fullscreen
             // root itself) is a frame around the TV, not a focus cue. Controls inside keep theirs.
             '.' + FOCUS_CLASS + ':fullscreen,:fullscreen video.' + FOCUS_CLASS + ',' +
