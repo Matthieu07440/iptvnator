@@ -414,15 +414,15 @@ an air mouse. The D-pad still moves the focus ring.
 
 | Remote | Action |
 | --- | --- |
-| D-pad | move between elements (landing on a text field does not open the keyboard). On the picture ◀ ▶ seek and ▲ ▼ leave the picture or reach the controls. In a text field the arrows move the caret until it cannot move further. In the source search ▲ ▼ highlight a source and ▶ at the end of the text opens its actions |
+| D-pad | move between elements (landing on a text field does not open the keyboard). On screens laid out in columns (rail, categories, channels, player) ◀ ▶ jump to the next column and land on its current item: the picture, the open category, the playing channel or the last item focused there. On the picture ◀ ▶ seek and ▲ ▼ leave the picture or reach the controls. In a text field the arrows move the caret until it cannot move further. In the source search ▲ ▼ highlight a source and ▶ at the end of the text opens its actions |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
 | Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
-| Menu | context menu of the focused item; on the picture: **Open in another player**, including when Media3 is disabled; older libraries fall back to external playback; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
+| Menu | context menu of the focused item (without one, on a list row: the row's own buttons, e.g. favourite and details); on the picture: **Open in another player**, including when Media3 is disabled; older libraries fall back to external playback; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
 | ▶⏸ ⏪ ⏩ | play/pause, −15 s, +30 s |
 
 A physical keyboard can edit a D-pad-focused text field directly. Left and
-Right adjust the focused timeline or volume slider in fullscreen. Right
-from a channel goes through its available row actions on the way to the preview.
+Right adjust the focused timeline or volume slider in fullscreen. Menu on a
+channel reaches its row actions; Right goes straight to the next column.
 
 ## Design notes
 
