@@ -81,23 +81,20 @@ f = await focused();
 const onVideo = /^video/.test(f || '');
 check(onVideo, 'picture reachable with Right: ' + f);
 if (onVideo) {
-    // Left returns to the playing channel. Touch rows put Favorite in More actions.
+    // Left returns to the playing channel. Rows put Favorite in More actions.
     const back = await key('ArrowLeft', 1, 300);
     const onPlaying = await page.evaluate(() => !!document.activeElement?.closest('.channel-list-item.active'));
     check(/channel-content/.test(back || '') && onPlaying, 'Left from the live picture returns to the playing channel: ' + back);
-    await key('ArrowRight', 1, 300);
-    const actions = page.locator('.channel-list-item.active .context-menu-button');
-    await expect(actions).toBeFocused();
-    await key('Enter');
+    // Right goes straight to the picture, so Menu is what opens the row's actions.
+    await page.evaluate(() => window.__tvShell.menu());
     const favorite = page.getByTestId('channel-toggle-favorite');
     await expect(favorite).toBeFocused();
     await expect(favorite).toBeEnabled();
     await key('Escape');
-    // Focus returns before the closing menu releases the D-pad.
     await expect(favorite).toHaveCount(0);
-    await expect(actions).toBeFocused();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.channel-list-item.active'))).toBe(true);
     const again = await key('ArrowRight', 1, 300);
-    check(/^video/.test(again || ''), 'Right from the row actions reaches the picture: ' + again);
+    check(/^video/.test(again || ''), 'Right from the row reaches the picture: ' + again);
 }
 if (onVideo) {
     const down = [];
