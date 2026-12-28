@@ -63,11 +63,13 @@ for (const layout of ['touch', 'tv', 'hosted-touch', 'hosted-tv']) {
             addEventListener() {},
         };
 
+        class PageElement {}
         runInNewContext(script, {
             document, window, location,
             navigator: {},
             history: { pushState() {} },
             XMLHttpRequest: class {},
+            Element: PageElement, HTMLVideoElement: class {}, Document: class {},
             MutationObserver: class { observe() {} },
             setInterval: callback => intervals.push(callback),
             clearInterval() {}, setTimeout, clearTimeout,
@@ -78,6 +80,9 @@ for (const layout of ['touch', 'tv', 'hosted-touch', 'hosted-tv']) {
         for (const name of ['focusin', 'keydown', 'keyup']) {
             assert.equal(events.has(name), layout === 'tv' || layout === 'hosted-tv', name);
         }
+        // Only the Android TV layout replaces the page's fullscreen with its own.
+        assert.equal('requestFullscreen' in PageElement.prototype,
+            android && (layout === 'tv' || layout === 'hosted-tv'));
         assert.ok(events.has('iptvnator:playback-issue'));
         assert.equal(typeof window.__tvShell.back, 'function');
         const handheld = android && (layout === 'touch' || layout === 'hosted-touch');

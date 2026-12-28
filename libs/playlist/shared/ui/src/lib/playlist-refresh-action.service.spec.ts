@@ -15,6 +15,7 @@ import {
     PlaybackPositionService,
     PlaylistsService,
     RuntimeCapabilitiesService,
+    XTREAM_BROWSER_REFRESH,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
@@ -83,11 +84,14 @@ function createPlaylistMeta(
     } as PlaylistMeta;
 }
 
+const flushRefresh = () => new Promise((resolve) => setTimeout(resolve));
+
 describe('PlaylistRefreshActionService', () => {
     const inPlaceRefresh = {
         progress: signal<unknown>(null),
         refresh: jest.fn(),
     };
+    let browserRefresh: jest.Mock | null;
     let service: PlaylistRefreshActionService;
     let databaseService: {
         readAppState: jest.Mock;
@@ -224,9 +228,14 @@ describe('PlaylistRefreshActionService', () => {
             ),
         };
 
+        browserRefresh = null;
         TestBed.configureTestingModule({
             providers: [
                 PlaylistRefreshActionService,
+                {
+                    provide: XTREAM_BROWSER_REFRESH,
+                    useFactory: () => browserRefresh,
+                },
                 {
                     provide: XtreamSelectedCatalogRefreshService,
                     useValue: inPlaceRefresh,
@@ -657,6 +666,38 @@ describe('PlaylistRefreshActionService', () => {
 
         expect(service.canRefresh(createPlaylistMeta())).toBe(false);
     });
+
+    it.each([
+        ['success', () => Promise.resolve(), 'PLAYLIST_UPDATE_SUCCESS'],
+        [
+            'failure',
+            () => Promise.reject(new Error('synthetic')),
+            'PLAYLIST_UPDATE_ERROR',
+        ],
+    ])(
+        'downloads an Xtream source again in the browser build: %s',
+        async (_label, outcome, message) => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            browserRefresh = jest.fn(outcome);
+            runtime.supportsXtreamSqliteDataSource = false;
+            const browser = TestBed.runInInjectionContext(
+                () => new PlaylistRefreshActionService()
+            );
+            const playlist = createPlaylistMeta();
+
+            expect(browser.canRefresh(playlist)).toBe(true);
+            browser.refresh(playlist);
+            expect(browser.isRefreshing()).toBe(true);
+            expect(browser.canRefresh(playlist)).toBe(false);
+            await flushRefresh();
+
+            expect(browserRefresh).toHaveBeenCalledWith(playlist._id);
+            expect(browser.isRefreshing()).toBe(false);
+            expect(browser.canRefresh(playlist)).toBe(true);
+            expect(JSON.stringify(snackBar.open.mock.calls)).toContain(message);
+            expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+        }
+    );
 
     it('stores Xtream restore data before updating playlist meta and navigating', async () => {
         const item = createPlaylistMeta();

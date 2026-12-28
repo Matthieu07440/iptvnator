@@ -23,6 +23,7 @@ export * from './lib/epg-runtime-backend.token';
 export * from './lib/source-health-evidence.service';
 
 export * from './lib/source-activity.service';
+export * from './lib/xtream-browser-refresh.token';
 export * from './lib/user-data-storage';
 export * from './lib/server-storage-status.service';
 export * from './lib/server-access-token';

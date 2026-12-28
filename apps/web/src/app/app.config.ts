@@ -54,6 +54,7 @@ import { ElectronService } from './services/electron.service';
 import { ExternalPlaybackService } from './services/external-playback.service';
 import { PlayerService } from './services/player.service';
 import { provideParentalLockPrompt } from './services/parental-lock-prompt.service';
+import { provideXtreamBrowserRefresh } from './services/xtream-browser-refresh.provider';
 import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
@@ -165,6 +166,7 @@ export const appConfig: ApplicationConfig = {
         },
         ...provideWorkspaceShellActions(),
         ...provideParentalLockPrompt(),
+        provideXtreamBrowserRefresh(),
         provideParentalLockPlaylistCleanup(),
         {
             provide: HISTORY_PLAYLIST_BRIDGE,

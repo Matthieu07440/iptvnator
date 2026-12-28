@@ -20,6 +20,7 @@ import {
     DbOperationEvent,
     PlaybackPositionService,
     RuntimeCapabilitiesService,
+    XTREAM_BROWSER_REFRESH,
     SourceActivityService,
 } from '@iptvnator/services';
 import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
@@ -83,6 +84,7 @@ function createPlaylistMeta(
 }
 
 describe('SourceListRefreshService', () => {
+    const browserRefresh = jest.fn();
     const inPlaceRefresh = {
         progress: signal<unknown>(null),
         refresh: jest.fn(),
@@ -184,6 +186,10 @@ describe('SourceListRefreshService', () => {
         await TestBed.configureTestingModule({
             providers: [
                 SourceListRefreshService,
+                {
+                    provide: XTREAM_BROWSER_REFRESH,
+                    useValue: browserRefresh,
+                },
                 {
                     provide: XtreamSelectedCatalogRefreshService,
                     useValue: inPlaceRefresh,
@@ -549,6 +555,27 @@ describe('SourceListRefreshService', () => {
 
         setItemSpy.mockRestore();
         dateNowSpy.mockRestore();
+    });
+
+    it('downloads an Xtream source again in the browser build', async () => {
+        runtime.supportsXtreamSqliteDataSource = false;
+        let finish!: () => void;
+        browserRefresh.mockReturnValue(
+            new Promise<void>((resolve) => (finish = resolve))
+        );
+        const item = {
+            _id: 'xtream-1',
+            serverUrl: 'http://provider.example.test',
+        } as PlaylistMeta;
+
+        expect(component.canRefresh(item)).toBe(true);
+        component.refresh(item);
+        expect(browserRefresh).toHaveBeenCalledWith('xtream-1');
+        expect(component.canRefresh(item)).toBe(false);
+        finish();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(component.canRefresh(item)).toBe(true);
+        expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
     });
 
     it('uses the legacy IPC refresh flow for non-Xtream playlists', async () => {

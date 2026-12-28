@@ -13,6 +13,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
+    XTREAM_BROWSER_REFRESH,
 } from '@iptvnator/services';
 import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
@@ -61,6 +62,9 @@ export class PlaylistRefreshActionService {
     private readonly settingsStore = inject(SettingsStore);
     private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly xtreamRefreshFlow = inject(XtreamRefreshFlowService);
+    private readonly xtreamBrowserRefresh = inject(XTREAM_BROWSER_REFRESH, {
+        optional: true,
+    });
 
     private readonly refreshPreparationState =
         signal<XtreamRefreshPreparationState | null>(null);
@@ -87,7 +91,10 @@ export class PlaylistRefreshActionService {
         }
 
         if (playlist.serverUrl) {
-            return this.runtime.supportsXtreamSqliteDataSource;
+            return (
+                this.runtime.supportsXtreamSqliteDataSource ||
+                this.xtreamBrowserRefresh !== null
+            );
         }
 
         if (playlist.url) {
@@ -111,6 +118,8 @@ export class PlaylistRefreshActionService {
 
         if (playlist.serverUrl && this.runtime.supportsXtreamSqliteDataSource) {
             this.refreshXtream(playlist);
+        } else if (playlist.serverUrl) {
+            void this.refreshXtreamInBrowser(playlist);
         } else {
             void this.refreshM3uSource(playlist);
         }
@@ -162,6 +171,25 @@ export class PlaylistRefreshActionService {
             return 'failed';
         } finally {
             this.m3uRefreshId.set(null);
+            this.isRefreshing.set(false);
+            release();
+        }
+    }
+
+    /** The browser build keeps no catalog on disk: nothing to confirm first. */
+    private async refreshXtreamInBrowser(item: PlaylistMeta): Promise<void> {
+        if (!this.xtreamBrowserRefresh) return;
+        this.isRefreshing.set(true);
+        const release = this.activity.begin([item._id]);
+        try {
+            await this.xtreamBrowserRefresh(item._id);
+            this.notifications.success(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+            );
+        } catch (error) {
+            logger.error('Error refreshing Xtream source:', error);
+            this.notifications.error('HOME.PLAYLISTS.PLAYLIST_UPDATE_ERROR');
+        } finally {
             this.isRefreshing.set(false);
             release();
         }
