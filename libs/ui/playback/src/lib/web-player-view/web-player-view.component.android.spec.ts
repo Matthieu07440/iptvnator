@@ -125,6 +125,79 @@ describe('Android TV playback handoff and recovery', () => {
         fixture?.destroy();
         Reflect.deleteProperty(window, 'TvShell');
         Reflect.deleteProperty(window, 'iptvnatorAndroidPlaybackEnabled');
+        Reflect.deleteProperty(window, 'iptvnatorAndroidPlaybackAutomatic');
+    });
+
+    describe('when the shell plays everything itself', () => {
+        const plays = () =>
+            postMessage.mock.calls
+                .map(([message]) => JSON.parse(message))
+                .filter(([command]) => command === 'playNative');
+        const answer = (result: object | null) => {
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-playback-result', {
+                    detail: { id: plays().at(-1)[1], result },
+                })
+            );
+            fixture.detectChanges();
+        };
+        const played = {
+            positionMs: 0,
+            durationMs: 0,
+            playedMs: 5000,
+            started: true,
+            ended: false,
+            failed: false,
+        };
+
+        beforeEach(async () => {
+            Object.assign(window, { iptvnatorAndroidPlaybackAutomatic: true });
+            window.dispatchEvent(
+                new Event('iptvnator:android-playback-availability')
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+        });
+
+        it('opens each source once and offers to open it again', async () => {
+            expect(plays()).toHaveLength(1);
+            expect(plays()[0][2].url).toBe(playback.streamUrl);
+            answer(played);
+            await fixture.whenStable();
+            expect(plays()).toHaveLength(1);
+
+            const again = (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLButtonElement>('[data-tv-resume-native]');
+            expect(again).not.toBeNull();
+            again?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(plays()).toHaveLength(2);
+            answer(played);
+
+            const next = {
+                ...playback,
+                streamUrl: 'https://media.example.test/synthetic-next.m3u8',
+            };
+            fixture.componentRef.setInput('playbackSessionKey', 'synthetic-2');
+            fixture.componentRef.setInput('playback', next);
+            fixture.componentRef.setInput('streamUrl', next.streamUrl);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(plays()).toHaveLength(3);
+            expect(plays()[2][2].url).toBe(next.streamUrl);
+        });
+
+        it('stays in the web player when Android refuses', async () => {
+            answer(null);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(plays()).toHaveLength(1);
+            expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+                false
+            );
+        });
     });
 
     it('updates the native player action when the app language changes', async () => {

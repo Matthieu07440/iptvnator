@@ -198,7 +198,9 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Provider JSON accepts a leading UTF-8 BOM; response-body timeouts, decoding
   failures and truncated plain responses with a declared length are transport
   errors even after HTTP 200 headers arrive.
-- **Playback** uses the PWA players in the WebView. For a format or decoding
+- **Playback** starts in the built-in MPV player (see [The built-in player](#the-built-in-player)).
+  The PWA players in the WebView take over when it is turned off, or for the
+  current stream after **Return to web player**. For a format or decoding
   failure, the recovery panel prioritizes Media3 when enabled and offers the
   Android app chooser if an installed player can handle the stream. A network
   failure prioritizes reconnecting. After a Media3 failure and Back, an
@@ -220,7 +222,7 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Under **Advanced**, you can open the hosted web player, enter an optional
   HTTPS address for pairing approval, or remove an existing pairing.
   **Disconnect** returns to the local library.
-  Choose **Playback → External player settings** for the experimental built-in
+  Choose **Playback → External player settings** for the built-in
   player and Android external-player preferences,
   or **Android device → Open settings** for diagnostics, data reset
   and layout options on wider screens. The Android launcher also offers a
@@ -240,26 +242,49 @@ from the configured `--www` directory, with symbolic links confined to that dire
   backend has no server storage: it answers the PWA's `/api/v1/instance` probe
   with 404, the answer of a backend without it.
 
-Inherited PWA limits: no EPG/XMLTV, no downloads, no embedded MPV (desktop-only
-features in IPTVnator).
+Inherited PWA limits: no EPG/XMLTV, no downloads (desktop-only features in
+IPTVnator).
 
-## Trying the built-in player
+An Xtream source keeps its catalogue in memory here. **Refresh** on its row in
+**Sources** (or in the source switcher's menu) asks the provider again and
+reloads the open lists. If the provider does not answer, the lists stay as they are.
 
-On a phone or tablet, open the gear and choose **Playback → External player
-settings**. On a TV remote, hold Menu or Back. Turn on
-**Enable built-in player (experimental)**. Open a channel or start a
-video, then select **Open in another player → Open in built-in player**. If the
-built-in player is disabled, its menu entry opens these playback settings;
-enable it, return and choose the player again. The action
-is also available when the web engine reports an error. The built-in player starts at
+## The built-in player
+
+Channels, films and episodes open in **MPV** (libmpv 1.1.0, hardware decoding
+through MediaCodec), full screen, without a menu.
+
+| Remote, in MPV | Live | Film or episode |
+| --- | --- | --- |
+| OK | show the buttons | show the buttons |
+| ▲ ▼, channel keys | previous or next channel | ▲ ▼ show the buttons |
+| ◀ ▶ | show the buttons, then move between them | −15 s, +30 s |
+| ⏪ ⏩ | | −15 s, +30 s |
+| ▶⏸ | play or pause | play or pause |
+| Menu | audio and subtitle buttons | audio and subtitle buttons |
+| Back | close the player | close the player and keep the position |
+
+After Back, OK on the same channel opens it again.
+
+The **Media3** player opens instead of MPV, without asking, on Android 7, for
+temporary Stalker links, for streams that need a cookie or an authorization
+header, on x86 emulators, and when MPV cannot start a stream. Neither player logs
+stream addresses.
+
+To play in the web player instead, turn off **Play in the built-in player (MPV)**:
+on a phone or tablet, open the gear and choose **Playback → External player
+settings**; on a TV remote, hold Menu or Back.
+
+With the parental lock on, the built-in player plays what the locked library
+shows. A stream started while the lock was open closes when the lock closes again. The built-in player starts at
 the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page.
 Home ends native playback and keeps the position when you return to the app.
 When a series episode finishes, IPTVnator applies the series autoplay setting
-and starts the next eligible episode in the web player. Choose **Return to web
+and starts the next eligible episode in the built-in player. Choose **Return to web
 player** to compare the two engines on the same stream.
 
-The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
+Media3 plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
 decode AC-3 when the device cannot handle it. For live Stalker and Ministra
@@ -343,7 +368,7 @@ and actual playlist titles.
 The `Build TV shell APK` workflow runs on pull requests and `master` pushes that
 touch `tv-shell/` (artifact only) and on demand (**Actions → Build TV shell APK
 → Run workflow**; tick `create_release` to also publish a GitHub release
-`tv-shell-v0.1.0-N`). The release is a **pre-release never marked "Latest"**
+`tv-shell-v0.26.0-N`). The release is a **pre-release never marked "Latest"**
 unless you untick `prerelease`: keep it on in the IPTVnator repository itself,
 where a Latest release without the desktop updater's files would break
 auto-update; a fork publishing for its own users can untick it. It builds the PWA
@@ -351,7 +376,7 @@ auto-update; a fork publishing for its own users can untick it. It builds the PW
 parser fixtures against the installed parser, drives that PWA with the two
 remote-control suites in Chromium (screenshots are uploaded when one fails),
 runs the backend tests, assembles the release APK and uploads
-`iptvnator-tv-shell-0.1.0-<sha>.apk`.
+`iptvnator-tv-shell-0.26.0-<sha>.apk`.
 
 Signing: without secrets the APK is signed with the **versioned debug key**
 (`android/app/debug.keystore`, password `android`), which is conventional, not
@@ -401,7 +426,7 @@ includes the matching FFmpeg source archive with its artifacts.
 3. **ADB** (from a PC on the same network):
    ```bash
    adb connect 192.168.x.x        # the stick's IP: Settings → My Fire TV → About → Network
-   adb install -r iptvnator-tv-shell-0.1.0-xxxxxxx.apk
+   adb install -r iptvnator-tv-shell-0.26.0-xxxxxxx.apk
    ```
 4. Start *IPTVnator*. Add a source: **Sources → Add M3U / Add
    Xtream / Add Stalker**; OK on a text field opens the Fire TV keyboard.
@@ -669,7 +694,10 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 
 ## Third-party notices
 
-The APK ships NanoHTTPD (BSD 3-Clause), AndroidX WebKit (Apache 2.0) and a
+The APK ships libmpv for Android ([source](https://github.com/jarnedemeulemeester/libmpv-android),
+GPL 3.0 or later), so the APK as a whole is distributed under the GNU GPL, version 3 or
+later; its sources are this repository at the release's commit and the projects named in
+`android/app/src/main/assets/tvshell/libmpv-NOTICE.txt`. It also ships NanoHTTPD (BSD 3-Clause), AndroidX WebKit (Apache 2.0) and a
 JavaScript port of Android's `FocusFinder` (Apache 2.0). The notices are in
 `android/app/src/main/assets/tvshell/THIRD-PARTY-NOTICES.txt`, also served at
 `/tvshell/THIRD-PARTY-NOTICES.txt`. The web app's own licenses are in its

@@ -17,7 +17,7 @@ android {
         // CI derives this from the commit time (minutes since the epoch) so every published
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
         versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
-        versionName '0.1.0'
+        versionName '0.26.0' // the IPTVnator version it embeds
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -71,6 +71,13 @@ android {
         resources {
             excludes += ['META-INF/LICENSE*', 'META-INF/NOTICE*']
         }
+        jniLibs {
+            // TV devices are ARM. An x86 emulator plays with Media3 (MpvPlayerActivity.fallBack).
+            ['x86', 'x86_64'].each { abi ->
+                ['mpv', 'player', 'c++_shared', 'avcodec', 'avdevice', 'avfilter', 'avformat',
+                 'avutil', 'swresample', 'swscale'].each { name -> excludes.add("lib/$abi/lib${name}.so".toString()) }
+            }
+        }
     }
 
     // The Angular bundle is copied to src/main/assets/www by the build
@@ -94,6 +101,13 @@ tasks.register('buildMedia3Ffmpeg', Exec) {
 }
 tasks.named('preBuild').configure { dependsOn 'buildMedia3Ffmpeg' }
 
+// libmpv's metadata asks for compileSdk 37 because it was built with it; the classes used here
+// (MPVLib and its observer) reference nothing newer than Android 8. This check has no
+// per-library switch.
+tasks.configureEach { task ->
+    if (task.name ==~ /check\w*AarMetadata/) task.enabled = false
+}
+
 dependencies {
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'
@@ -116,6 +130,8 @@ dependencies {
     implementation "androidx.media3:media3-datasource-okhttp:$media3Version"
     implementation "androidx.media3:media3-ui:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
+    // libmpv with its FFmpeg, GPL-3.0-or-later: see assets/tvshell/libmpv-NOTICE.txt.
+    implementation 'dev.jdtech.mpv:libmpv:1.1.0'
     // Last published NanoHTTPD. Known advisories do not apply: CVE-2020-13697 is in
     // RouterNanoHTTPD (nanolets, not used); CVE-2022-21230 concerns temp files in a shared
     // java.io.tmpdir, which on Android is the app-private cache dir. Request bodies are

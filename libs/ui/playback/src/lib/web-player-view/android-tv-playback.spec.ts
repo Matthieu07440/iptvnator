@@ -11,11 +11,18 @@ class RenderHost {}
 function setup(waitForActivity?: () => Promise<void>) {
     const postMessage = vi.fn();
     const parentalLock = signal(false);
+    const busyProbes = new Set<() => boolean>();
     TestBed.configureTestingModule({
         providers: [
             {
                 provide: ParentalLockService,
-                useValue: { enabled: parentalLock },
+                useValue: {
+                    active: parentalLock,
+                    registerBusyProbe: (probe: () => boolean) => {
+                        busyProbes.add(probe);
+                        return () => busyProbes.delete(probe);
+                    },
+                },
             },
         ],
     });
@@ -118,6 +125,7 @@ function setup(waitForActivity?: () => Promise<void>) {
         else localStorage.setItem('volume.lastAudible', storedAudibleVolume);
     };
     return {
+        busyProbes,
         clear,
         events,
         fixture,
@@ -481,7 +489,7 @@ it('leaves malformed and credential-bearing URLs to the existing player', () => 
     }
 });
 
-it('cancels the owned handoff when parental controls are enabled', () => {
+it('ends playback started with the parental lock open once it closes', () => {
     const { clear, fixture, open, playback, postMessage, parentalLock } =
         setup();
     try {
@@ -496,7 +504,24 @@ it('cancels the owned handoff when parental controls are enabled', () => {
                 streamUrl: 'https://media.example.test/synthetic.mp4',
                 title: 'Synthetic episode',
             })
-        ).toBe(false);
+        ).toBe(true);
+    } finally {
+        clear();
+    }
+});
+
+it('plays while the parental lock is closed, and counts as activity', () => {
+    const { busyProbes, clear, fixture, open, parentalLock, playback, reply } =
+        setup();
+    try {
+        parentalLock.set(true);
+        const id = open();
+        expect(playback.pending()).toBe(true);
+        expect([...busyProbes].map((probe) => probe())).toEqual([true]);
+        reply(id, false);
+        expect([...busyProbes].map((probe) => probe())).toEqual([false]);
+        fixture.destroy();
+        expect(busyProbes.size).toBe(0);
     } finally {
         clear();
     }

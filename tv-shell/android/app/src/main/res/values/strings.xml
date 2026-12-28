@@ -132,7 +132,7 @@
     <string name="access_invite_forbidden">Allow this phone to approve pairing under Paired devices on the host computer.</string>
     <string name="access_invite_failed">Could not create a pairing QR. Try again.</string>
     <string name="access_device_needs_invite">Open Connect a device on the host computer and scan a new QR code.</string>
-    <string name="setting_native_playback">Enable built-in player (experimental)</string>
+    <string name="setting_native_playback">Play in the built-in player (MPV)</string>
     <string name="native_playback_failed">The built-in player could not play this stream. Press Back to return.</string>
     <string name="native_playback_mute">Mute</string>
     <string name="native_playback_unmute">Unmute</string>
@@ -152,4 +152,10 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="mpv_play">Play</string>
+    <string name="mpv_pause">Pause</string>
+    <string name="mpv_rewind">−15 s</string>
+    <string name="mpv_forward">+30 s</string>
+    <string name="mpv_back">Back</string>
+    <string name="mpv_timeline">Position</string>
 </resources>

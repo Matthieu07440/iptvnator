@@ -281,6 +281,7 @@ st = await state();
 const streamUrl = await page.evaluate(() => window.__tvShell.currentStreamUrl());
 console.log('  after Enter on channel:', st.active);
 check(!!streamUrl, 'stream URL known for the external player: ' + streamUrl);
+const liveUrl = page.url();
 
 console.log('4b. ◀ ▶ jump between the columns: rail | categories | channels | player');
 {
@@ -354,6 +355,51 @@ console.log('  focused:', await focused());
 const walk = [];
 for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown']) walk.push((await key(k)) || '∅');
 console.log('  ' + walk.map((w) => w.slice(0, 70)).join('\n  '));
+
+console.log('6b. an Xtream source is refreshed from its row with the remote');
+{
+    f = await reach(/\[Sources\]/i, ['ArrowLeft', 'ArrowUp']);
+    check(!!f, 'Sources focused on the rail: ' + f);
+    await key('Enter');
+    const row = page.locator('.source-row').first();
+    await row.waitFor({ state: 'visible' });
+    await page.waitForTimeout(500);
+    const refresh = row.locator('.source-row__refresh');
+    check(await refresh.count() === 1, 'the Xtream row has a refresh button in the browser build');
+    check(await refresh.evaluate((button) => getComputedStyle(button).opacity === '1' && button.getBoundingClientRect().width > 0),
+        'the refresh button shows without a pointer');
+    const reached = [];
+    for (const action of ['refresh', 'edit', 'more']) {
+        const target = row.locator('.source-row__' + action);
+        await row.locator('.source-row__body').focus();
+        let ok = false;
+        for (let i = 0; i < 4 && !ok; i++) {
+            await key('ArrowRight');
+            ok = await target.evaluate((button) => button === document.activeElement);
+        }
+        reached.push(action + '=' + ok);
+    }
+    check(!reached.some((r) => r.endsWith('false')), 'Right from the row reaches each of its buttons: ' + reached.join(', '));
+    const asked = [];
+    const onRequest = (request) => {
+        const action = /get_\w+/.exec(decodeURIComponent(request.url() + (request.postData() || '')));
+        if (action) asked.push(action[0]);
+    };
+    page.on('request', onRequest);
+    await refresh.focus();
+    await key('Enter');
+    const notice = page.locator('.mat-mdc-snack-bar-container, mat-snack-bar-container').first();
+    await notice.waitFor({ state: 'visible', timeout: 20000 }).catch(() => null);
+    const text = (await notice.count()) ? (await notice.textContent()).trim() : '';
+    page.off('request', onRequest);
+    await snap('source-refreshed');
+    check(/success/i.test(text), 'OK refreshes the source and says so: ' + text);
+    check(asked.includes('get_live_categories') && asked.includes('get_live_streams'),
+        'the catalogue is downloaded again: ' + [...new Set(asked)].join(', '));
+    await expect(refresh).toBeEnabled();
+    f = await key('ArrowDown');
+    check(!!f && f !== 'body', 'the remote keeps a focus after the refresh: ' + f);
+}
 
 console.log('7. Back walks up to the root, then arms the exit instead of dead presses');
 let armed = false;
@@ -1308,6 +1354,56 @@ console.log('19. under the Android bridge: a text field reached with the D-pad k
     await tvPage.keyboard.insertText('@');
     check(await field.inputValue() === '@', 'AltGr can type the first character into a held field');
     check(await keyboardRequests() === requestsBeforeHardwareEdits, 'hardware edits do not request the on-screen keyboard');
+    await tvPage.close();
+}
+console.log('20. streams open in the built-in player by themselves; its keys change channels');
+{
+    const tvPage = await context.newPage();
+    await tvPage.addInitScript(() => {
+        window.__calls = [];
+        window.iptvnatorAndroidPlaybackEnabled = true;
+        window.iptvnatorAndroidPlaybackAutomatic = true;
+        window.iptvnatorAndroidScopedCheckpoints = true;
+        window.TvShell = { postMessage: (data) => { window.__calls.push(JSON.parse(data)); } };
+    });
+    await tvPage.goto(liveUrl, { waitUntil: 'networkidle' });
+    await tvPage.waitForFunction(() => window.__tvShell);
+    const plays = () => tvPage.evaluate(() => window.__calls.filter((call) => call[0] === 'playNative')
+        .map(([, id, request]) => ({ id, url: request.url })));
+    const opened = async (count) => {
+        await expect.poll(async () => (await plays()).length, { timeout: 10000 }).toBe(count).catch(() => null);
+        return plays();
+    };
+    const close = async (id) => {
+        await tvPage.evaluate((request) => window.dispatchEvent(new CustomEvent('iptvnator:android-playback-result', {
+            detail: { id: request, result: { savedAt: Date.now(), positionMs: 0, durationMs: 0, playedMs: 4000, started: true, ended: false, failed: false } },
+        })), id);
+        await tvPage.waitForTimeout(500);
+    };
+    const rows = tvPage.locator('.channel-list-item');
+    if (!(await rows.count())) await tvPage.locator('.category-item').first().click();
+    await rows.first().waitFor({ state: 'visible' });
+    const main = tvPage.locator('.channel-list-item .channel-content');
+    const before = (await plays()).length;
+    await main.first().focus();
+    await tvPage.keyboard.press('Enter');
+    let calls = await opened(before + 1);
+    check(calls.length === before + 1, 'OK on a channel opens the built-in player without a menu');
+    const first = calls.at(-1);
+    await close(first.id);
+    check((await plays()).length === before + 1, 'Back to the list does not open the player again');
+    await tvPage.locator('.channel-list-item.active .channel-content').focus();
+    await tvPage.keyboard.press('Enter');
+    calls = await opened(before + 2);
+    check(calls.length === before + 2 && calls.at(-1).url === first.url, 'OK on the same channel opens it again');
+    await close(calls.at(-1).id);
+    check(await tvPage.evaluate(() => window.__tvShell.zap('down')) === true, 'Down in the player reaches the channel list');
+    calls = await opened(before + 3);
+    check(calls.length === before + 3 && calls.at(-1).url !== first.url, 'the next channel opens in the built-in player');
+    await close(calls.at(-1).id);
+    await tvPage.evaluate(() => window.__tvShell.zap('up'));
+    calls = await opened(before + 4);
+    check(calls.length === before + 4 && calls.at(-1).url === first.url, 'Up returns to the previous channel');
     await tvPage.close();
 }
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');

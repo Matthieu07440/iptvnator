@@ -259,5 +259,5 @@ jobs:
             --target "$GITHUB_SHA" \
             "${FLAGS[@]}" \
             --title "IPTVnator Android TV ${APK_VERSION} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "IPTVnator for Fire TV / Android TV (experimental). Install with the Downloader app (APK link below) or with \`adb install -r\`. Unless the repository provides a release key, the APK is signed with the versioned debug key (tv-shell/android/app/debug.keystore), so newer builds install over older ones. See tv-shell/README.md."
+            --notes "IPTVnator for Fire TV / Android TV (experimental). Install with the Downloader app (APK link below) or with \`adb install -r\`. Unless the repository provides a release key, the APK is signed with the versioned debug key (tv-shell/android/app/debug.keystore), so newer builds install over older ones. See tv-shell/README.md. The APK contains libmpv and is distributed under the GNU GPL v3 or later; its source is this repository at this tag."
           echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"

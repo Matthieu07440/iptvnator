@@ -202,7 +202,7 @@ While a VOD plays, Android keeps an in-memory checkpoint so a launcher relaunch
 can recover progress even if it clears the player before the pause callback.
 Autoplay and watch-history confirmation require the original screen.
 The web engine can resume explicitly from that position. The
-[Android shell guide](../../tv-shell/README.md#trying-the-built-in-player)
+[Android shell guide](../../tv-shell/README.md#the-built-in-player)
 documents eligible streams, the bridge's header policy and device validation.
 The pilot is unavailable when parental controls are enabled. Android can
 handoff temporary live Stalker and Ministra links when the host supplies a

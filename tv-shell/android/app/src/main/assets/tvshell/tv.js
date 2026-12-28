@@ -68,7 +68,8 @@
     // the element is pinned over the page, the API reports it as the fullscreen
     // element and fullscreenchange fires, so the app and this layer behave as
     // with the real API. Installed before the Angular bundle (tv.js loads first).
-    if (isAndroid) {
+    // Phones and tablets keep the real one: it also hides Android's system bars.
+    if (isAndroid && !touchLayout) {
         installPseudoFullscreen();
     }
 
@@ -1459,6 +1460,14 @@
                 focusChannelsAfterCategory(active);
             }
             var playingRow = active.closest && active.closest('.channel-list-item.active');
+            var resume = playingRow && active === rowMain(playingRow) && document.querySelector('[data-tv-resume-native]');
+            if (resume && isShown(resume)) {
+                // The built-in player was left on this channel: OK opens it again.
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                resume.click();
+                return;
+            }
             if (playingRow && active === rowMain(playingRow) && !document.fullscreenElement) {
                 var picture = activeVideo();
                 if (picture && picture.isConnected && !isUnplayable(picture) && picture.getBoundingClientRect().width > 0) {
@@ -1738,6 +1747,11 @@
             }
         }, 150);
         return true;
+    };
+
+    /** Up/Down in the built-in player: it closed for the neighbouring channel to open. */
+    api.zap = function (dir) {
+        return (dir === 'up' || dir === 'down') && zapChannel(dir);
     };
 
     api.setForeground = function (on) {

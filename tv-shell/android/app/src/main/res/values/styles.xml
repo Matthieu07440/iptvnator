@@ -50,4 +50,9 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/native_action_text</item>
     </style>
+
+    <style name="MpvAction" parent="NativePlayerAction">
+        <item name="android:background">@drawable/mpv_control</item>
+        <item name="android:textSize">16sp</item>
+    </style>
 </resources>

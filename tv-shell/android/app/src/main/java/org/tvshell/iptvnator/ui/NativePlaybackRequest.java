@@ -3,6 +3,7 @@ package org.tvshell.iptvnator.ui;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.annotation.OptIn;
@@ -71,16 +72,26 @@ final class NativePlaybackRequest {
                 }
             });
         }
-        return new Intent(context, NativePlayerActivity.class)
+        boolean fresh = Boolean.TRUE.equals(request.get("requiresFreshStreamUrl"));
+        return new Intent(context, playedByMpv(headers, fresh) ? MpvPlayerActivity.class : NativePlayerActivity.class)
             .putExtra("url", stream.toString())
             .putExtra("hls", hls)
             .putExtra("live", Boolean.TRUE.equals(request.get("live")))
-            .putExtra("requiresFreshStreamUrl", Boolean.TRUE.equals(request.get("requiresFreshStreamUrl")))
+            .putExtra("requiresFreshStreamUrl", fresh)
             .putExtra("captions", Boolean.TRUE.equals(request.get("captions")))
             .putExtra("position", positionMs(request.get("startTime")))
             .putExtra("volume", volume(request.get("volume"), 1f))
             .putExtra("audibleVolume", volume(request.get("audibleVolume"), 0.5f))
             .putExtra("headers", headers);
+    }
+
+    /**
+     * mpv plays everything except what only the Media3 player handles: single-use portal links,
+     * and secrets that must stay with the provider when it redirects to another server.
+     */
+    private static boolean playedByMpv(Bundle headers, boolean fresh) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !fresh
+            && !headers.containsKey("cookie") && !headers.containsKey("authorization");
     }
 
     static OkHttpClient client(HttpUrl stream, Bundle headers, TemporaryEntry entry) {

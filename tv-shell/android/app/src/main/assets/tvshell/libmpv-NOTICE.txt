@@ -1,0 +1,12 @@
+The built-in player uses libmpv for Android 1.1.0 (dev.jdtech.mpv:libmpv), which
+contains mpv, FFmpeg, libass, libplacebo and other libraries built for Android.
+
+License: GNU General Public License, version 3 or later
+         https://www.gnu.org/licenses/gpl-3.0.html
+Source:  https://github.com/jarnedemeulemeester/libmpv-android (tag v1.1.0)
+         mpv: https://github.com/mpv-player/mpv
+         FFmpeg: https://ffmpeg.org
+
+IPTVnator's own code stays under its license (MIT). An APK that contains libmpv is
+distributed as a whole under the GNU GPL, version 3 or later. The complete source of
+this APK is the repository it was built from.

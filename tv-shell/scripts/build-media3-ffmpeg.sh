@@ -51,13 +51,14 @@ build_abi() (
         --libdir="$libs" --incdir="$PWD/include" --enable-shared --disable-static --disable-autodetect --disable-symver \
         --disable-programs --disable-doc --disable-everything --disable-x86asm \
         --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-postproc \
-        --enable-decoder=ac3,mp3
+        --enable-decoder=ac3,mp3 \
+        --build-suffix=_media3 # libmpv ships its own FFmpeg under the plain names
     make -j "$jobs"
     make install-libs install-headers
 
     "$toolchain/$target$api-clang++" -std=c++11 -shared -fPIC -fvisibility=hidden \
         -static-libstdc++ -Wl,--no-undefined -Wl,-soname,libffmpegJNI.so \
-        -I "$PWD/include" "$work/ffmpeg_jni.cc" -L "$libs" -lavcodec -lswresample -lavutil -llog \
+        -I "$PWD/include" "$work/ffmpeg_jni.cc" -L "$libs" -lavcodec_media3 -lswresample_media3 -lavutil_media3 -llog \
         -o "$libs/libffmpegJNI.so"
 )
 

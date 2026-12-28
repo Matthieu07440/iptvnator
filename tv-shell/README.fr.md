@@ -20,7 +20,7 @@ cette page résume l'installation, les touches et le dépannage.
 3. **ADB** (depuis un PC sur le même réseau) :
    ```bash
    adb connect 192.168.x.x        # IP du Stick : Paramètres → Mon Fire TV → À propos → Réseau
-   adb install -r iptvnator-tv-shell-0.1.0-xxxxxxx.apk
+   adb install -r iptvnator-tv-shell-0.26.0-xxxxxxx.apk
    ```
 4. Lancez *IPTVnator*. Ajoutez une source : **Sources → Add M3U /
    Add Xtream / Add Stalker** ; OK sur un champ texte ouvre le clavier Fire TV.

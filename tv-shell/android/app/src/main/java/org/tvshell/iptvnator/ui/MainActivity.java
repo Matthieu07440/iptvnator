@@ -966,6 +966,7 @@ public class MainActivity extends ComponentActivity {
     private void updateNativePlaybackAvailability() {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
+            + ";window.iptvnatorAndroidPlaybackAutomatic=true"
             + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
@@ -1008,15 +1009,26 @@ public class MainActivity extends ComponentActivity {
 
     /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
     void finishNative(String id) {
-        if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id))
+        if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id) && !finishMpv(id))
             finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;
-        NativePlayerActivity.revokeCheckpoint(id);
+        takePlayerCheckpoint(id);
         finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
+    private static boolean finishMpv(String id) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && MpvPlayerActivity.finishRequest(id);
+    }
+
+    /** The checkpoint of whichever player had this request last: Media3 replaces an mpv that failed. */
+    private static Intent takePlayerCheckpoint(String id) {
+        Intent mpv = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? MpvPlayerActivity.takeCheckpoint(id) : null;
+        Intent media3 = NativePlayerActivity.takeCheckpoint(id);
+        return media3 != null ? media3 : mpv;
     }
 
     void deliverNativePlaybackCheckpoint() {
@@ -1443,12 +1455,16 @@ public class MainActivity extends ComponentActivity {
             Bundle content = nativePlaybackContent;
             nativePlaybackId = null;
             nativePlaybackContent = null;
-            Intent fallback = id == null ? null : NativePlayerActivity.takeCheckpoint(id);
+            Intent fallback = id == null ? null : takePlayerCheckpoint(id);
             Intent result = resultCode == RESULT_OK && data != null ? data : fallback;
             if (result == fallback) nativePlaybackCheckpoints.saveResult(content, id, result);
             if (id != null && nativePlaybackDocumentCurrent) {
                 // Autoplay can start from the result handler as soon as it runs.
-                pendingNativePlaybackResult = () -> replyToNativePlayback(id, result);
+                String zap = result == null ? null : result.getStringExtra("zap");
+                pendingNativePlaybackResult = () -> {
+                    replyToNativePlayback(id, result);
+                    if (zap != null) js("window.__tvShell&&window.__tvShell.zap&&window.__tvShell.zap(" + JSONObject.quote(zap) + ")");
+                };
             }
             if (resumed) {
                 deliverNativePlaybackResult();

@@ -13,6 +13,8 @@ export type AndroidPlaybackWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
     iptvnatorAndroidScopedCheckpoints?: boolean;
+    /** The shell plays everything it can in its own player, without being asked. */
+    iptvnatorAndroidPlaybackAutomatic?: boolean;
 };
 
 export function stopAndroidNativePlayback(

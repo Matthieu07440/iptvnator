@@ -286,6 +286,24 @@
                 >{{ androidLinkStatus | translate }}</span
             >
         }
+        @if (androidPlayback.suspended() && androidPlayback.opensByItself()) {
+            <button
+                mat-flat-button
+                type="button"
+                data-tv-resume-native
+                [attr.aria-disabled]="
+                    androidMenu.pending() ||
+                    androidMenu.builtInStatus() !== 'ready' ||
+                    null
+                "
+                (click)="androidMenu.openBuiltIn()"
+            >
+                {{
+                    'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER'
+                        | translate
+                }}
+            </button>
+        }
         @if (androidPlayback.suspended()) {
             <button
                 mat-flat-button

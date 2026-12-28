@@ -516,10 +516,6 @@ public final class NativePlayerActivity extends Activity {
         return result;
     }
 
-    static void revokeCheckpoint(String id) {
-        takeCheckpoint(id);
-    }
-
     private boolean ownsCheckpoint() {
         return requestId != null && requestId.equals(checkpointId);
     }

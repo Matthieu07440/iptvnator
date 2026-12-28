@@ -27,6 +27,8 @@ export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
     readonly refresh?: 'native' | 'web';
     readonly linkFailed?: boolean;
     readonly fresh?: boolean;
+    /** The parental lock was off or open when this playback started. */
+    readonly unlocked?: boolean;
     readonly live: boolean;
     readonly volume: number;
     readonly audibleVolume: number;

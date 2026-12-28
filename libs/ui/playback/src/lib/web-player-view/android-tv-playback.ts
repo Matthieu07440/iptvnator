@@ -56,6 +56,11 @@ export class AndroidTvPlayback {
         this.window?.iptvnatorAndroidPlaybackEnabled === true
     );
     readonly isEnabled = this.enabled.asReadonly();
+    private readonly automatic = signal(
+        this.window?.iptvnatorAndroidPlaybackAutomatic === true
+    );
+    /** Streams start in the shell's player instead of the web one. */
+    readonly opensByItself = computed(() => this.enabled() && this.automatic());
     readonly isShell = typeof this.window?.TvShell?.postMessage === 'function';
     readonly failed = computed(() => this.ownedSession()?.failed === true);
     readonly unavailable = computed(
@@ -100,7 +105,7 @@ export class AndroidTvPlayback {
             const session = this.session();
             const owned = this.ownedSession();
             const lockedNative =
-                session?.refresh !== 'web' && this.parentalLock?.enabled();
+                session?.refresh !== 'web' && this.relocked(session);
             if (owned?.fresh && lockedNative) {
                 this.session.set({
                     ...owned,
@@ -121,6 +126,9 @@ export class AndroidTvPlayback {
         const availability = () => {
             const enabled = window.iptvnatorAndroidPlaybackEnabled === true;
             this.enabled.set(enabled);
+            this.automatic.set(
+                window.iptvnatorAndroidPlaybackAutomatic === true
+            );
             this.profile.availability();
             if (!enabled && this.ownedSession()) {
                 if (this.freshLive) this.freshLive.returnToWeb();
@@ -142,7 +150,13 @@ export class AndroidTvPlayback {
             availability
         );
         window.addEventListener('iptvnator:android-playback-result', result);
+        // The page has no <video> while Android plays: say it is busy, as the
+        // idle relock expects of every player outside the page.
+        const leaveIdleTimer = this.parentalLock?.registerBusyProbe(() =>
+            this.pending()
+        );
         inject(DestroyRef).onDestroy(() => {
+            leaveIdleTimer?.();
             this.releaseSession();
 
             window.removeEventListener(
@@ -173,7 +187,6 @@ export class AndroidTvPlayback {
         return (
             this.profile.canOpen() &&
             this.isShell &&
-            !this.parentalLock?.enabled() &&
             (!playback.requiresFreshStreamUrl ||
                 (this.needsFreshLink(playback) &&
                     this.freshLive?.resolver()?.available() === true)) &&
@@ -314,6 +327,7 @@ export class AndroidTvPlayback {
             ...captureAndroidPlaybackVolume(surface, this.ownedSession()),
             fromRecovery,
             fresh: refresh === 'native',
+            unlocked: !this.parentalLock?.active(),
         };
         this.webRetry.clear();
         this.session.set(session);
@@ -359,8 +373,17 @@ export class AndroidTvPlayback {
         return (
             session?.pending === true &&
             session.id === id &&
-            (session.refresh === 'web' || !this.parentalLock?.enabled())
+            (session.refresh === 'web' || !this.relocked(session))
         );
+    }
+
+    /**
+     * Locked categories cannot be reached while the lock is closed, so playback
+     * started then is allowed. What started with the lock open ends with it: it
+     * may come from a category that is now locked.
+     */
+    private relocked(session: AndroidPlaybackSession | null): boolean {
+        return session?.unlocked === true && !!this.parentalLock?.active();
     }
 
     returnToWeb(): void {

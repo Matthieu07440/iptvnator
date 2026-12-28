@@ -398,7 +398,25 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly handleTimeUpdate = this.playbackEvents.webPosition;
     readonly handleActivityEnded = this.playbackEvents.webEnded;
 
+    /** The source last handed to Android without the user asking for it. */
+    private automaticSource = '';
+
     constructor() {
+        // One attempt per source: "Return to web player", a retry or a refusal
+        // by Android stays in the web player until another source is chosen.
+        effect(() => {
+            const { streamUrl } = this.resolvedPlayback();
+            const source = `${this.playbackSessionKey()}\n${streamUrl}`;
+            if (
+                source === this.automaticSource ||
+                !this.androidPlayback.opensByItself() ||
+                this.sourceSniff.busy() ||
+                !this.androidPlayback.canOpen(this.resolvedPlayback())
+            )
+                return;
+            this.automaticSource = source;
+            untracked(() => this.androidMenu.openBuiltIn());
+        });
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
