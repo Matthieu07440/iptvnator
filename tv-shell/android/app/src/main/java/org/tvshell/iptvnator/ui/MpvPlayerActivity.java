@@ -53,7 +53,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private static final int FORMAT_INT64 = 4;
     private static final int FORMAT_DOUBLE = 5;
 
-    private static final long CONTROLS_MS = 5000;
+    private static final long CONTROLS_MS = 3000;
     private static final long START_TIMEOUT_MS = 40_000;
     private static final long STEADY_MS = 30_000;
     private static final int MAX_RETRIES = 4;
@@ -61,6 +61,8 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private static WeakReference<MpvPlayerActivity> current = new WeakReference<>(null);
     private static String checkpointId;
     private static Intent checkpoint;
+    /** How the last stream was decoded: the next channel usually has the same size. */
+    private static boolean copiesFrames;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MPVLib mpv;
@@ -105,7 +107,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private Dialog dialog;
 
     private final Runnable hideControls = () -> {
-        if (dialog == null && !failed && !paused) controls.setVisibility(View.GONE);
+        if (dialog == null && !failed) controls.setVisibility(View.GONE);
     };
     private final Runnable startTimeout = () -> {
         if (!started) fallBack();
@@ -149,6 +151,8 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         @Override
         public void eventProperty(String name, long value) {
             if ("time-pos".equals(name)) onMain(() -> onPosition(value * 1000));
+            else if ("video-params/w".equals(name) || "video-params/h".equals(name))
+                onMain(() -> chooseDecoder(mpv.getPropertyInt("video-params/w"), mpv.getPropertyInt("video-params/h")));
         }
 
         @Override
@@ -223,7 +227,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         option("vo", "gpu");
         option("gpu-context", "android");
         option("opengl-es", "yes");
-        option("hwdec", "mediacodec,mediacodec-copy");
+        option("hwdec", decoder());
         option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
         option("ao", "audiotrack,opensles");
 
@@ -267,6 +271,25 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         mpv.observeProperty("duration", FORMAT_DOUBLE);
         mpv.observeProperty("core-idle", FORMAT_FLAG);
         mpv.observeProperty("pause", FORMAT_FLAG);
+        mpv.observeProperty("video-params/w", FORMAT_INT64);
+        mpv.observeProperty("video-params/h", FORMAT_INT64);
+    }
+
+    private static String decoder() {
+        return copiesFrames ? "mediacodec-copy" : "mediacodec,mediacodec-copy";
+    }
+
+    /**
+     * Some decoders (MediaTek, in the Fire TV Stick) put every picture in a 1920x1088 buffer, and
+     * mpv draws the whole buffer: a smaller picture sits in its corner, on green. Copied frames are
+     * cropped, and cheap at these sizes. A full picture keeps the direct way, which 4K needs.
+     */
+    private void chooseDecoder(Integer width, Integer height) {
+        if (width == null || height == null || width <= 0 || height <= 0) return;
+        boolean copy = width <= 1920 && (width < 1920 || height < 1080);
+        if (copy == copiesFrames) return;
+        copiesFrames = copy;
+        mpv.setPropertyString("hwdec", decoder());
     }
 
     private void option(String name, String value) {
@@ -333,6 +356,14 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     // ----------------------------------------------------------- mpv's events
 
     private void onLoaded() {
+        // The container tells the size before the first picture is decoded.
+        Integer count = mpv.getPropertyInt("track-list/count");
+        for (int i = 0; count != null && i < count; i++) {
+            String at = "track-list/" + i + "/";
+            if ("video".equals(mpv.getPropertyString(at + "type"))
+                && Boolean.TRUE.equals(mpv.getPropertyBoolean(at + "selected")))
+                chooseDecoder(mpv.getPropertyInt(at + "demux-w"), mpv.getPropertyInt(at + "demux-h"));
+        }
         if (!live && position > 0 && Boolean.FALSE.equals(mpv.getPropertyBoolean("seekable")))
             preserveSavedPosition = true;
         audio.setEnabled(tracks("audio").size() > 0);
@@ -355,7 +386,6 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
             playingSince = 0;
         } else if (playingSince == 0) {
             playingSince = now;
-            if (!started) showControls(playPause);
             started = true;
             handler.removeCallbacks(startTimeout);
         }
@@ -369,7 +399,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
             loading.setVisibility(View.GONE);
             showControls(null);
         } else {
-            scheduleHide();
+            hideControls.run();
         }
     }
 
@@ -671,7 +701,11 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_MEDIA_STOP) {
-            if (!down && !event.isCanceled()) finish();
+            if (down || event.isCanceled()) return true;
+            // Back closes the menu first, then the player.
+            if (code == KeyEvent.KEYCODE_BACK && controls != null && controls.getVisibility() == View.VISIBLE)
+                controls.setVisibility(View.GONE);
+            else finish();
             return true;
         }
         if (controls == null || mpv == null) return super.dispatchKeyEvent(event);
@@ -703,7 +737,8 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
                 if (first && live) zap("down");
                 return true;
             case KeyEvent.KEYCODE_MENU:
-                if (first) showControls(audio.isEnabled() ? audio : playPause);
+                if (first && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
+                else if (first) showControls(audio.isEnabled() ? audio : playPause);
                 return true;
             default:
                 break;
@@ -724,6 +759,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
             return super.dispatchKeyEvent(event);
         if (first) {
             if (live && (up || below)) zap(up ? "up" : "down");
+            else if (ok && paused) setPaused(false);
             else if (!live && !ok && !up && !below) seekBy(left ? -15_000 : 30_000);
             else showControls(playPause);
         }

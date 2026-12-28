@@ -271,6 +271,9 @@
 @if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
     <div
         class="web-player-android-actions"
+        [class.web-player-android-actions--resting]="
+            androidPlayback.suspended()
+        "
         [class.web-player-android-actions--hidden]="
             sharedControls &&
             !androidMenu.controlsVisible() &&

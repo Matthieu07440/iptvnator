@@ -150,6 +150,14 @@ app-html-video-player {
     display: none;
 }
 
+// Back from the built-in player there is no picture to keep clear: the choices
+// sit in the middle, away from the title and actions along the top edge.
+.web-player-android-actions--resting {
+    inset: 0;
+    align-content: center;
+    justify-content: center;
+}
+
 .web-player-android-actions--hidden {
     visibility: hidden;
     pointer-events: none;

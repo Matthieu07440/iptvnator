@@ -256,13 +256,16 @@ through MediaCodec), full screen, without a menu.
 
 | Remote, in MPV | Live | Film or episode |
 | --- | --- | --- |
-| OK | show the buttons | show the buttons |
+| OK | show the buttons; resume when paused | show the buttons; resume when paused |
 | ▲ ▼, channel keys | previous or next channel | ▲ ▼ show the buttons |
 | ◀ ▶ | show the buttons, then move between them | −15 s, +30 s |
 | ⏪ ⏩ | | −15 s, +30 s |
 | ▶⏸ | play or pause | play or pause |
 | Menu | audio and subtitle buttons | audio and subtitle buttons |
-| Back | close the player | close the player and keep the position |
+| Back | hide the buttons, then close the player | hide the buttons, then close the player and keep the position |
+
+The buttons stay hidden until a key asks for them, and hide 3 seconds after the
+last key.
 
 After Back, OK on the same channel opens it again.
 
