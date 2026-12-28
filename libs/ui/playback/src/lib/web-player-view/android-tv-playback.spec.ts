@@ -511,8 +511,7 @@ it('ends playback started with the parental lock open once it closes', () => {
 });
 
 it('plays while the parental lock is closed, and counts as activity', () => {
-    const { busyProbes, clear, fixture, open, parentalLock, playback, reply } =
-        setup();
+    const { busyProbes, clear, open, parentalLock, playback, reply } = setup();
     try {
         parentalLock.set(true);
         const id = open();
@@ -520,7 +519,7 @@ it('plays while the parental lock is closed, and counts as activity', () => {
         expect([...busyProbes].map((probe) => probe())).toEqual([true]);
         reply(id, false);
         expect([...busyProbes].map((probe) => probe())).toEqual([false]);
-        fixture.destroy();
+        TestBed.resetTestingModule();
         expect(busyProbes.size).toBe(0);
     } finally {
         clear();

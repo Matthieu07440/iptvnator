@@ -405,8 +405,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         // One attempt per source: "Return to web player", a retry or a refusal
         // by Android stays in the web player until another source is chosen.
         effect(() => {
-            const { streamUrl } = this.resolvedPlayback();
-            const source = `${this.playbackSessionKey()}\n${streamUrl}`;
+            // Not the resolved URL: format recovery rewrites that one.
+            const url = this.playback()?.streamUrl ?? this.streamUrl();
+            const source = `${this.playbackSessionKey()}\n${url}`;
             if (
                 source === this.automaticSource ||
                 !this.androidPlayback.opensByItself() ||

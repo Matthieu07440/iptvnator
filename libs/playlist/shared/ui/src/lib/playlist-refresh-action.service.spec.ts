@@ -1,4 +1,8 @@
-import { signal } from '@angular/core';
+import {
+    createEnvironmentInjector,
+    EnvironmentInjector,
+    signal,
+} from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TestBed } from '@angular/core/testing';
@@ -91,7 +95,6 @@ describe('PlaylistRefreshActionService', () => {
         progress: signal<unknown>(null),
         refresh: jest.fn(),
     };
-    let browserRefresh: jest.Mock | null;
     let service: PlaylistRefreshActionService;
     let databaseService: {
         readAppState: jest.Mock;
@@ -228,14 +231,9 @@ describe('PlaylistRefreshActionService', () => {
             ),
         };
 
-        browserRefresh = null;
         TestBed.configureTestingModule({
             providers: [
                 PlaylistRefreshActionService,
-                {
-                    provide: XTREAM_BROWSER_REFRESH,
-                    useFactory: () => browserRefresh,
-                },
                 {
                     provide: XtreamSelectedCatalogRefreshService,
                     useValue: inPlaceRefresh,
@@ -678,11 +676,18 @@ describe('PlaylistRefreshActionService', () => {
         'downloads an Xtream source again in the browser build: %s',
         async (_label, outcome, message) => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
-            browserRefresh = jest.fn(outcome);
+            const browserRefresh = jest.fn(outcome);
             runtime.supportsXtreamSqliteDataSource = false;
-            const browser = TestBed.runInInjectionContext(
-                () => new PlaylistRefreshActionService()
-            );
+            const browser = createEnvironmentInjector(
+                [
+                    PlaylistRefreshActionService,
+                    {
+                        provide: XTREAM_BROWSER_REFRESH,
+                        useValue: browserRefresh,
+                    },
+                ],
+                TestBed.inject(EnvironmentInjector)
+            ).get(PlaylistRefreshActionService);
             const playlist = createPlaylistMeta();
 
             expect(browser.canRefresh(playlist)).toBe(true);

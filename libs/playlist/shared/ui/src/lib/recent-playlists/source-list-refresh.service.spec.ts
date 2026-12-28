@@ -571,10 +571,10 @@ describe('SourceListRefreshService', () => {
         expect(component.canRefresh(item)).toBe(true);
         component.refresh(item);
         expect(browserRefresh).toHaveBeenCalledWith('xtream-1');
-        expect(component.canRefresh(item)).toBe(false);
+        expect(component.isRefreshing(item._id)).toBe(true);
         finish();
         await new Promise((resolve) => setTimeout(resolve));
-        expect(component.canRefresh(item)).toBe(true);
+        expect(component.isRefreshing(item._id)).toBe(false);
         expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
     });
 
