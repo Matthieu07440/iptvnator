@@ -28,7 +28,9 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
   push:
-    branches: [master]
+    branches: [master, tv-mpv]
+    # A fork publishes a normal release by pushing a tag, e.g. tv-shell-v0.26.0-1.
+    tags: ["tv-shell-v*"]
     paths:
       - "tv-shell/**"
       - ".github/workflows/build-tv-shell-apk.yml"
@@ -226,7 +228,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release }}
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && inputs.create_release) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/tv-shell-v') && github.repository != '4gray/iptvnator') }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -250,6 +254,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="tv-shell-v${APK_VERSION}-${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; fi
           # Pre-release and never Latest unless the dispatcher unticked `prerelease`
           # (a fork publishing for its own users); GitHub then applies its usual
           # Latest rule to the normal release.
