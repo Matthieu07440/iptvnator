@@ -225,6 +225,39 @@
         (document.head || document.documentElement).appendChild(style);
     }
 
+    /**
+     * Phones: the app has its own narrow layout, and this only makes room for a finger. Nothing
+     * here reaches the TV layout (see init), and a tablet matches neither media query.
+     */
+    var PHONE_CSS = '@media (max-width:640px),(max-height:500px){' +
+        // Real sizes for neighbouring buttons and rows, so their touch areas never overlap.
+        'html.tvshell-touch .rail-header__actions .rail-header__action,' +
+        'html.tvshell-touch .context-drawer-close{width:44px!important;height:44px!important;' +
+        'padding:0!important;display:inline-flex!important;align-items:center;justify-content:center}' +
+        'html.tvshell-touch app-workspace-context-category-view .nav-item,' +
+        'html.tvshell-touch app-workspace-settings-context-panel .nav-item{min-height:44px}' +
+        // A channel row has a fixed height (virtual scroll): only the touch area grows.
+        'html.tvshell-touch app-channel-list-item .action-buttons button{position:relative;overflow:visible}' +
+        'html.tvshell-touch app-channel-list-item .action-buttons button::after{content:"";position:absolute;inset:-8px}}' +
+        // Settings stays in view at the end of the top bar while the sections scroll under it.
+        '@media (max-width:640px){' +
+        'html.tvshell-touch .app-rail{mask-image:none!important;animation:none!important;padding-right:0!important}' +
+        'html.tvshell-touch .app-rail .rail-footer{position:sticky;right:0;z-index:1;padding:0 8px;' +
+        'background:var(--app-rail-bg,var(--mat-sys-surface-container-low));' +
+        'box-shadow:-8px 0 8px -4px var(--app-rail-bg,var(--mat-sys-surface-container-low))}}' +
+        // On its side a phone has no room for the categories beside a film: Back returns to them.
+        '@media (max-height:500px) and (min-width:641px){' +
+        'html.tvshell-touch .workspace-body:has(app-portal-detail-shell){grid-template-columns:minmax(0,1fr)!important}' +
+        'html.tvshell-touch .workspace-body:has(app-portal-detail-shell)>app-workspace-shell-context-sidebar{display:none!important}}';
+
+    function installPhoneStyle() {
+        document.documentElement.classList.add('tvshell-touch');
+        var style = document.createElement('style');
+        style.setAttribute('data-tvshell', '');
+        style.textContent = PHONE_CSS;
+        (document.head || document.documentElement).appendChild(style);
+    }
+
     /** A television has no scrollbar to drag. */
     var TV_ONLY_CSS = 'body.tv-shell ::-webkit-scrollbar{width:0;height:0}' +
         // A source's own buttons (refresh, edit, more) appear on hover, and the narrow layout
@@ -2397,7 +2430,8 @@
         }
         installHistoryTracking();
         if (!touchLayout) installRouteTracking();
-        if (!touchLayout) installTvNavigation();
+        if (touchLayout) installPhoneStyle();
+        else installTvNavigation();
         watchReadiness();
     }
 

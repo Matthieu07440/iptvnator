@@ -29,6 +29,20 @@
         android:textSize="18sp"
         android:visibility="gone" />
 
+    <!-- Phone and tablet only: the brightness or volume being set by a slide. -->
+    <TextView
+        android:id="@+id/mpv_gesture"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="32dp"
+        android:background="#CC000000"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="10dp"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/mpv_controls"
         android:layout_width="match_parent"

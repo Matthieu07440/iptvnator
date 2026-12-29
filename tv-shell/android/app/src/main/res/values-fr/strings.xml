@@ -157,5 +157,7 @@
     <string name="mpv_rewind">−15 s</string>
     <string name="mpv_forward">+30 s</string>
     <string name="mpv_back">Retour</string>
+    <string name="mpv_brightness">Luminosité %1$d %%</string>
+    <string name="mpv_volume">Volume %1$d %%</string>
     <string name="mpv_timeline">Position</string>
 </resources>

@@ -269,6 +269,11 @@ last key.
 
 After Back, OK on the same channel opens it again.
 
+On a phone or tablet the player turns to landscape and answers to touch: tap for the
+buttons, double tap the left or right third for −15 s or +30 s (the middle, or anywhere
+on a live channel, for pause), and slide up or down for brightness (left half) or volume
+(right half). None of this is active on a TV.
+
 The **Media3** player opens instead of MPV, without asking, on Android 7, for
 temporary Stalker links, for streams that need a cookie or an authorization
 header, on x86 emulators, and when MPV cannot start a stream. Neither player logs

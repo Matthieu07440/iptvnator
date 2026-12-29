@@ -77,6 +77,8 @@ for (const layout of ['touch', 'tv', 'hosted-touch', 'hosted-tv']) {
         });
 
         assert.equal(classes.has('tv-shell'), layout === 'tv' || layout === 'hosted-tv');
+        // The phone's touch sizes never reach a television.
+        assert.equal(classes.has('tvshell-touch'), layout === 'touch' || layout === 'hosted-touch');
         for (const name of ['focusin', 'keydown', 'keyup']) {
             assert.equal(events.has(name), layout === 'tv' || layout === 'hosted-tv', name);
         }

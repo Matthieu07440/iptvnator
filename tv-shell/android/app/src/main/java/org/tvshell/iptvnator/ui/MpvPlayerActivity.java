@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -14,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -28,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import dev.jdtech.mpv.MPVLib;
 
+import org.tvshell.iptvnator.Prefs;
 import org.tvshell.iptvnator.R;
 import org.tvshell.iptvnator.backend.HttpFetcher;
 
@@ -38,7 +41,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The built-in player: libmpv on a SurfaceView, driven by a TV remote.
+ * The built-in player: libmpv on a SurfaceView, driven by a TV remote, or by touch on a phone
+ * or tablet ({@link PlayerTouchGestures}).
  *
  * It answers the same request with the same result as {@link NativePlayerActivity} (Media3), which
  * takes over without asking when mpv cannot start a stream. mpv's own log is off: it holds
@@ -54,6 +58,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private static final int FORMAT_DOUBLE = 5;
 
     private static final long CONTROLS_MS = 3000;
+    private static final long GESTURE_MS = 700;
     private static final long START_TIMEOUT_MS = 40_000;
     private static final long STEADY_MS = 30_000;
     private static final int MAX_RETRIES = 4;
@@ -96,6 +101,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private View controls;
     private View loading;
     private TextView message;
+    private TextView gesture;
     private TextView elapsed;
     private TextView total;
     private SeekBar timeline;
@@ -104,11 +110,13 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private Button subtitles;
     private Button mute;
     private boolean dragging;
+    private boolean handheld;
     private Dialog dialog;
 
     private final Runnable hideControls = () -> {
         if (dialog == null && !failed) controls.setVisibility(View.GONE);
     };
+    private final Runnable hideGesture = () -> gesture.setVisibility(View.GONE);
     private final Runnable startTimeout = () -> {
         if (!started) fallBack();
     };
@@ -189,6 +197,9 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         seedCaptions = getIntent().getBooleanExtra("captions", false);
         position = live ? 0 : getIntent().getLongExtra("position", 0);
 
+        handheld = !Prefs.isTvDevice(this);
+        // Either way up, even when the phone's rotation is locked.
+        if (handheld) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         setContentView(R.layout.activity_mpv_player);
         bindControls();
         try {
@@ -201,6 +212,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         SurfaceView surface = findViewById(R.id.mpv_surface);
         surface.setKeepScreenOn(true);
         surface.setOnClickListener(view -> toggleControls());
+        if (handheld) surface.setOnTouchListener(new PlayerTouchGestures(this, surface, touchActions));
         surface.getHolder().addCallback(this);
         handler.postDelayed(startTimeout, START_TIMEOUT_MS);
     }
@@ -479,6 +491,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         controls = findViewById(R.id.mpv_controls);
         loading = findViewById(R.id.mpv_loading);
         message = findViewById(R.id.mpv_message);
+        gesture = findViewById(R.id.mpv_gesture);
         elapsed = findViewById(R.id.mpv_elapsed);
         total = findViewById(R.id.mpv_total);
         timeline = findViewById(R.id.mpv_timeline);
@@ -692,6 +705,46 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
 
     private void closeDialog() {
         if (dialog != null) dialog.dismiss();
+    }
+
+    // ------------------------------------------------------ touch (phone, tablet)
+
+    private final PlayerTouchGestures.Actions touchActions = new PlayerTouchGestures.Actions() {
+        @Override
+        public void tap() {
+            toggleControls();
+        }
+
+        @Override
+        public void doubleTap(int side) {
+            if (failed) return;
+            if (side == 0 || live) togglePause();
+            else seekBy(side < 0 ? -15_000 : 30_000);
+        }
+
+        @Override
+        public void brightness(int percent) {
+            showGesture(getString(R.string.mpv_brightness, percent));
+        }
+
+        @Override
+        public void volume(int percent) {
+            showGesture(getString(R.string.mpv_volume, percent));
+        }
+    };
+
+    private void showGesture(String text) {
+        gesture.setText(text);
+        gesture.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideGesture);
+        handler.postDelayed(hideGesture, GESTURE_MS);
+    }
+
+    /** A finger on the menu (dragging the timeline, scrolling the buttons) keeps it open. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (handheld && mpv != null && controls != null && controls.getVisibility() == View.VISIBLE) scheduleHide();
+        return super.dispatchTouchEvent(event);
     }
 
     // ------------------------------------------------------------ remote keys
