@@ -86,6 +86,7 @@
 
         <activity
             android:name=".ui.MpvPlayerActivity"
+            android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="false" />
 

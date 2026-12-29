@@ -128,6 +128,12 @@
                     android:id="@+id/mpv_mute"
                     style="@style/MpvAction"
                     android:text="@string/native_playback_mute" />
+                <!-- Phone and tablet only. -->
+                <Button
+                    android:id="@+id/mpv_small_window"
+                    style="@style/MpvAction"
+                    android:text="@string/mpv_small_window"
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/mpv_back"
                     style="@style/MpvAction"

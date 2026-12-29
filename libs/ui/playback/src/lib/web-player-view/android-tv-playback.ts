@@ -157,7 +157,8 @@ export class AndroidTvPlayback {
         );
         inject(DestroyRef).onDestroy(() => {
             leaveIdleTimer?.();
-            this.releaseSession();
+            // With a parental lock nothing outlives its page: the lock could not end it there.
+            this.releaseSession(!this.parentalLock?.enabled());
 
             window.removeEventListener(
                 'iptvnator:android-playback-availability',
@@ -416,11 +417,11 @@ export class AndroidTvPlayback {
         }
     }
 
-    private releaseSession(): void {
+    private releaseSession(leftPage = false): void {
         const session = this.session();
         this.webRetry.clear();
         this.session.set(null);
-        this.profile.stop(session);
+        this.profile.stop(session, leftPage);
     }
 
     private readonly playbackOwner = () => ({

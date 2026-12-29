@@ -272,7 +272,10 @@ After Back, OK on the same channel opens it again.
 On a phone or tablet the player turns to landscape and answers to touch: tap for the
 buttons, double tap the left or right third for −15 s or +30 s (the middle, or anywhere
 on a live channel, for pause), and slide up or down for brightness (left half) or volume
-(right half). None of this is active on a TV.
+(right half). **Mini player**, or Home while something plays, shrinks the picture to a
+small window with play, pause and seek buttons; the app stays usable beside it, and
+opening something else replaces it. Screen off or ✕ ends it and keeps the position.
+Streams that open in Media3 have no small window. None of this is active on a TV.
 
 The **Media3** player opens instead of MPV, without asking, on Android 7, for
 temporary Stalker links, for streams that need a cookie or an authorization

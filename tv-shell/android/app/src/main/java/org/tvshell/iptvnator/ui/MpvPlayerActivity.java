@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -111,6 +112,9 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private Button mute;
     private boolean dragging;
     private boolean handheld;
+    /** Null where there is no small window: on a TV, and on phones without the feature. */
+    private PlayerPictureInPicture smallWindow;
+    private boolean inSmallWindow;
     private Dialog dialog;
 
     private final Runnable hideControls = () -> {
@@ -215,6 +219,21 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         if (handheld) surface.setOnTouchListener(new PlayerTouchGestures(this, surface, touchActions));
         surface.getHolder().addCallback(this);
         handler.postDelayed(startTimeout, START_TIMEOUT_MS);
+        if (!PlayerPictureInPicture.supported(this)) return;
+        smallWindow = new PlayerPictureInPicture(this, live, new PlayerPictureInPicture.Actions() {
+            @Override
+            public void playPause() {
+                togglePause();
+            }
+
+            @Override
+            public void seekBy(long delta) {
+                MpvPlayerActivity.this.seekBy(delta);
+            }
+        });
+        View shrink = findViewById(R.id.mpv_small_window);
+        shrink.setVisibility(View.VISIBLE);
+        shrink.setOnClickListener(view -> enterSmallWindow());
     }
 
     private void openPlayer() {
@@ -407,6 +426,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     private void onPaused(boolean value) {
         paused = value;
         playPause.setText(value ? R.string.mpv_play : R.string.mpv_pause);
+        if (smallWindow != null) smallWindow.setPaused(value);
         if (value) {
             loading.setVisibility(View.GONE);
             showControls(null);
@@ -554,7 +574,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
 
     /** @param target what to focus when the controls were hidden; null leaves the focus alone. */
     private void showControls(View target) {
-        if (failed) return;
+        if (failed || inSmallWindow) return;
         boolean hidden = controls.getVisibility() != View.VISIBLE;
         controls.setVisibility(View.VISIBLE);
         if (hidden || !controls.hasFocus()) (target == null ? playPause : target).requestFocus();
@@ -747,6 +767,36 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         return super.dispatchTouchEvent(event);
     }
 
+    // ------------------------------------------------- small window (phone, tablet)
+
+    private boolean enterSmallWindow() {
+        if (smallWindow == null || mpv == null || !started || failed || isFinishing()) return false;
+        closeDialog();
+        // Set first: Android pauses this screen on the way, and playback must go on.
+        inSmallWindow = smallWindow.enter(mpv.getPropertyDouble("video-params/aspect"), paused);
+        if (inSmallWindow) hideForSmallWindow();
+        return inSmallWindow;
+    }
+
+    private void hideForSmallWindow() {
+        controls.setVisibility(View.GONE);
+        gesture.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean small, Configuration config) {
+        super.onPictureInPictureModeChanged(small, config);
+        // Closing the small window stops this screen, and onStop ends it with its position.
+        inSmallWindow = small;
+        if (small && controls != null) hideForSmallWindow();
+    }
+
+    /** Whether this request plays in the small window, beside a usable app. */
+    static boolean isInSmallWindow(String id) {
+        MpvPlayerActivity activity = current.get();
+        return activity != null && activity.inSmallWindow && id.equals(activity.requestId);
+    }
+
     // ------------------------------------------------------------ remote keys
 
     @Override
@@ -860,6 +910,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
         super.onResume();
         if (mpv == null || isFinishing()) return;
         requestFocus();
+        handler.removeCallbacks(cacheCheckpoint);
         handler.post(cacheCheckpoint);
     }
 
@@ -875,12 +926,18 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
+        // On a phone, Home keeps what is playing in the small window.
+        if (inSmallWindow || (!paused && enterSmallWindow())) return;
         // Home can be followed by a launcher relaunch before onStop delivers the result.
         if (!isFinishing()) finish();
     }
 
     @Override
     protected void onPause() {
+        if (inSmallWindow && !isFinishing()) {
+            super.onPause();
+            return;
+        }
         handler.removeCallbacks(cacheCheckpoint);
         if (isFinishing()) {
             // The app may start the next stream before this screen reaches onStop.
@@ -904,6 +961,7 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
     protected void onDestroy() {
         release();
         handler.removeCallbacksAndMessages(null);
+        if (smallWindow != null) smallWindow.close();
         if (current.get() == this) current.clear();
         super.onDestroy();
     }
@@ -922,6 +980,8 @@ public final class MpvPlayerActivity extends Activity implements SurfaceHolder.C
             if (content != null) new NativePlaybackCheckpoints(this).saveResult(content, requestId, result);
         }
         setResult(RESULT_OK, result);
+        // The small window is paused already, so no onPause comes to end the sound at once.
+        if (inSmallWindow) release();
         super.finish();
     }
 

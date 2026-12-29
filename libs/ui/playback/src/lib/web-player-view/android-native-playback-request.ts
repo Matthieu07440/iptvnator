@@ -15,12 +15,15 @@ export type AndroidPlaybackWindow = Window & {
     iptvnatorAndroidScopedCheckpoints?: boolean;
     /** The shell plays everything it can in its own player, without being asked. */
     iptvnatorAndroidPlaybackAutomatic?: boolean;
+    /** A phone or tablet: the player can go on in a small window beside the app. */
+    iptvnatorAndroidSmallWindow?: boolean;
 };
 
 export function stopAndroidNativePlayback(
     window: AndroidPlaybackWindow | null,
     id: string,
-    preserveCheckpoint = false
+    preserveCheckpoint = false,
+    leftPage = false
 ): void {
     try {
         const command =
@@ -28,7 +31,15 @@ export function stopAndroidNativePlayback(
             window?.iptvnatorAndroidScopedCheckpoints === true
                 ? 'finishNative'
                 : 'stopNative';
-        window?.TvShell?.postMessage(JSON.stringify([command, id]));
+        const keepSmallWindow =
+            leftPage &&
+            command === 'stopNative' &&
+            window?.iptvnatorAndroidSmallWindow === true;
+        window?.TvShell?.postMessage(
+            JSON.stringify(
+                keepSmallWindow ? [command, id, 'left'] : [command, id]
+            )
+        );
     } catch {
         // A destroyed document may have already lost access to its bridge.
     }

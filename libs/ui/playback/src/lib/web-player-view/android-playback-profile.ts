@@ -37,13 +37,14 @@ export class AndroidPlaybackProfile {
     canOpen(): boolean {
         return this.scope() === 'shared' || this.scopedCheckpoints();
     }
-    stop(session: AndroidPlaybackSession | null): void {
+    stop(session: AndroidPlaybackSession | null, leftPage = false): void {
         if (session?.pending && session.refresh !== 'web')
             stopAndroidNativePlayback(
                 this.window,
                 session.id,
                 this.postedId === session.id &&
-                    session.personalScope !== activePersonalScope()
+                    session.personalScope !== activePersonalScope(),
+                leftPage
             );
         this.postedId = undefined;
     }

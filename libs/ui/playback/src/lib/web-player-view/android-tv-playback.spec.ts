@@ -11,6 +11,7 @@ class RenderHost {}
 function setup(waitForActivity?: () => Promise<void>) {
     const postMessage = vi.fn();
     const parentalLock = signal(false);
+    const lockEnabled = signal(false);
     const busyProbes = new Set<() => boolean>();
     TestBed.configureTestingModule({
         providers: [
@@ -18,6 +19,7 @@ function setup(waitForActivity?: () => Promise<void>) {
                 provide: ParentalLockService,
                 useValue: {
                     active: parentalLock,
+                    enabled: lockEnabled,
                     registerBusyProbe: (probe: () => boolean) => {
                         busyProbes.add(probe);
                         return () => busyProbes.delete(probe);
@@ -118,6 +120,7 @@ function setup(waitForActivity?: () => Promise<void>) {
         Reflect.deleteProperty(tvWindow, 'TvShell');
         Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidPlaybackEnabled');
         Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidScopedCheckpoints');
+        Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidSmallWindow');
         if (storedVolume === null) localStorage.removeItem('volume');
         else localStorage.setItem('volume', storedVolume);
         if (storedAudibleVolume === null)
@@ -132,6 +135,7 @@ function setup(waitForActivity?: () => Promise<void>) {
         open,
         onPosition,
         parentalLock,
+        lockEnabled,
         playback,
         postMessage,
         reply,
@@ -157,6 +161,28 @@ it('posts the native launch on a plain HTTP host', () => {
         clear();
     }
 });
+
+it.each([
+    ['a phone', true, false, ['left']],
+    ['a TV', false, false, []],
+    ['a phone with a parental lock', true, true, []],
+])(
+    'tells the shell that the page was left on %s',
+    (_device, smallWindow, locked, left) => {
+        const { clear, lockEnabled, open, postMessage, tvWindow } = setup();
+        try {
+            tvWindow.iptvnatorAndroidSmallWindow = smallWindow;
+            lockEnabled.set(locked);
+            const id = open();
+            TestBed.resetTestingModule();
+            expect(postMessage).toHaveBeenLastCalledWith(
+                JSON.stringify(['stopNative', id, ...left])
+            );
+        } finally {
+            clear();
+        }
+    }
+);
 
 it('keeps a Media3 failure scoped to the application that opened it', () => {
     const { clear, playback, open, reply, token } = setup();

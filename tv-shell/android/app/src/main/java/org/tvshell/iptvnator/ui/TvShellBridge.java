@@ -51,7 +51,7 @@ final class TvShellBridge {
                 break;
             case "stopNative":
                 String playbackId = stringAt(args, 1);
-                if (playbackId != null) activity.stopNative(playbackId);
+                if (playbackId != null) activity.stopNative(playbackId, "left".equals(stringAt(args, 2)));
                 break;
             case "checkExternalPlayback":
                 String checkId = stringAt(args, 1);

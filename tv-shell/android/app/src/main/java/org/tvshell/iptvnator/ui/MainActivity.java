@@ -107,6 +107,12 @@ public class MainActivity extends ComponentActivity {
     private String nativePlaybackId;
     private String lastNativePlaybackRequestId;
     private Bundle nativePlaybackContent;
+    /** The small window was told to close, and its result is on the way. */
+    private boolean smallWindowClosing;
+    private String nativePlaybackUrl;
+    /** What the user picked meanwhile: it starts once that result is in. */
+    private String queuedPlaybackId;
+    private Object queuedPlayback;
     private NativePlaybackCheckpoints nativePlaybackCheckpoints;
     private boolean nativePlaybackDocumentCurrent;
     private Runnable pendingNativePlaybackResult;
@@ -451,6 +457,8 @@ public class MainActivity extends ComponentActivity {
         errorPanel.setVisibility(View.GONE);
         splash.setVisibility(View.VISIBLE);
         pageReady = false;
+        queuedPlaybackId = null;
+        queuedPlayback = null;
         nativePlaybackDocumentCurrent = false;
         pageFinished = false;
         watchdogExtended = false;
@@ -967,11 +975,23 @@ public class MainActivity extends ComponentActivity {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
             + ";window.iptvnatorAndroidPlaybackAutomatic=true"
+            + ";window.iptvnatorAndroidSmallWindow=" + !tvDevice
             + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
     void playNative(String id, Object payload) {
         lastNativePlaybackRequestId = id;
+        if (nativePlaybackId != null && (smallWindowClosing || inSmallWindow(nativePlaybackId))) {
+            queuedPlaybackId = id;
+            queuedPlayback = payload;
+            closeSmallWindow();
+            return;
+        }
+        startNative(id, payload, null, 0);
+    }
+
+    /** @param sameUrl a stream that just closed at {@code position}: opened again, it goes on from there. */
+    private void startNative(String id, Object payload, String sameUrl, long position) {
         Intent intent = prefs.nativePlayback() && resumed && pageReady && nativePlaybackId == null
             ? NativePlaybackRequest.toIntent(this, payload) : null;
         if (intent == null) {
@@ -980,6 +1000,8 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         nativePlaybackId = id;
+        nativePlaybackUrl = intent.getStringExtra("url");
+        if (position > 0 && nativePlaybackUrl != null && nativePlaybackUrl.equals(sameUrl)) intent.putExtra("position", position);
         nativePlaybackContent = NativePlaybackRequest.checkpointContent(payload, bridgeOrigin);
         nativePlaybackDocumentCurrent = true;
         if (externalDialog != null) externalDialog.dismiss();
@@ -1009,15 +1031,48 @@ public class MainActivity extends ComponentActivity {
 
     /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
     void finishNative(String id) {
+        dropQueued(id);
         if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id) && !finishMpv(id))
             finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
-    void stopNative(String id) {
+    /** @param left the user went to another page: what plays in the small window goes on. */
+    void stopNative(String id, boolean left) {
+        dropQueued(id);
         if (!id.equals(nativePlaybackId)) return;
+        if (smallWindowClosing) return;
+        if (inSmallWindow(id)) {
+            if (!left) closeSmallWindow();
+            return;
+        }
         nativePlaybackContent = null;
         takePlayerCheckpoint(id);
         finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
+    private static boolean inSmallWindow(String id) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && MpvPlayerActivity.isInSmallWindow(id);
+    }
+
+    /** Ends it as Back does, so a film keeps its position. */
+    private void closeSmallWindow() {
+        if (smallWindowClosing) return;
+        smallWindowClosing = true;
+        if (!finishMpv(nativePlaybackId)) finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
+    private void dropQueued(String id) {
+        if (!id.equals(queuedPlaybackId)) return;
+        queuedPlaybackId = null;
+        queuedPlayback = null;
+    }
+
+    private void playQueued(String closedUrl, long closedPosition) {
+        if (queuedPlaybackId == null || !resumed || nativePlaybackId != null) return;
+        String id = queuedPlaybackId;
+        Object payload = queuedPlayback;
+        dropQueued(id);
+        startNative(id, payload, closedUrl, closedPosition);
     }
 
     private static boolean finishMpv(String id) {
@@ -1377,6 +1432,7 @@ public class MainActivity extends ComponentActivity {
         updateNativePlaybackAvailability();
         deliverNativePlaybackResult();
         deliverNativePlaybackCheckpoint();
+        playQueued(null, 0);
         if (loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT && errorPanel.getVisibility() != View.VISIBLE && !webView.hasFocus()) {
             webView.requestFocus(View.FOCUS_DOWN);
         }
@@ -1455,6 +1511,7 @@ public class MainActivity extends ComponentActivity {
             Bundle content = nativePlaybackContent;
             nativePlaybackId = null;
             nativePlaybackContent = null;
+            smallWindowClosing = false;
             Intent fallback = id == null ? null : takePlayerCheckpoint(id);
             Intent result = resultCode == RESULT_OK && data != null ? data : fallback;
             if (result == fallback) nativePlaybackCheckpoints.saveResult(content, id, result);
@@ -1469,6 +1526,9 @@ public class MainActivity extends ComponentActivity {
             if (resumed) {
                 deliverNativePlaybackResult();
                 deliverNativePlaybackCheckpoint();
+                // The page asked before it knew the position of what was still playing.
+                boolean resumable = result != null && !result.getBooleanExtra("ended", false);
+                playQueued(nativePlaybackUrl, resumable ? result.getLongExtra("position", 0) : 0);
             }
             return;
         }
